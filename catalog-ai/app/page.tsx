@@ -39,9 +39,13 @@ export default function HomePage() {
       setResult(resultData);
       setAppState('RESULT');
 
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e);
-      setError(e.message || 'An unexpected error occurred.');
+      if (e instanceof Error) {
+        setError(e.message);
+      } else {
+        setError('An unexpected error occurred.');
+      }
       setAppState('INPUT');
     }
   };

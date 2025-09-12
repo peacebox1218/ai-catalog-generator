@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-// @ts-ignore
-import { WithContext as ReactTags } from 'react-tag-input';
+import { WithContext as ReactTags, Tag } from 'react-tag-input';
 import { FiUploadCloud, FiX } from 'react-icons/fi';
 
 interface InputFormProps {
@@ -22,7 +21,7 @@ const delimiters = [KeyCodes.comma, KeyCodes.enter];
 const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
   const [files, setFiles] = useState<File[]>([]);
   const [category, setCategory] = useState<string>('');
-  const [tags, setTags] = useState<{ id: string; text: string }[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files) {
@@ -56,9 +55,9 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
     setTags(tags.filter((tag, index) => index !== i));
   };
 
-  const handleAddTag = (tag: { id: string; text: string }) => {
+  const handleAddTag = (tag: Tag) => {
     if (tags.length < 5) {
-      setTags([...tags, tag]);
+      setTags([...tags, { ...tag, className: 'bg-primary text-white px-3 py-1 rounded-full text-sm flex items-center gap-2' }]);
     } else {
       alert('キーワードは最大5個まで入力できます。');
     }

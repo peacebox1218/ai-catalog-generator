@@ -87,9 +87,25 @@ export async function POST(req: NextRequest) {
     const result = await generativeModel.generateContent([prompt, imagePart]);
     const responseText = result.response.text();
 
-    // Clean the response text to ensure it's valid JSON
-    const cleanedJsonText = responseText.replace(/^```json\s*/, '').replace(/```$/, '').trim();
-    const generatedData = JSON.parse(cleanedJsonText);
+    // AIの応答からJSONブロックを堅牢に抽出する
+    let jsonText = '';
+    // まず、マークダウンのJSONブロックを探す
+    const markdownMatch = responseText.match(/```json\n([\s\S]*?)\n```/);
+    if (markdownMatch && markdownMatch[1]) {
+      jsonText = markdownMatch[1];
+    } else {
+      // マークダウンがない場合、最初に見つかったJSONオブジェクトを探す
+      const jsonMatch = responseText.match(/{[\s\S]*}/);
+      if (jsonMatch && jsonMatch[0]) {
+        jsonText = jsonMatch[0];
+      } else {
+        // JSONが見つからない場合はエラーを投げる
+        console.error("No valid JSON found in the API response:", responseText);
+        throw new Error('AIからの応答に有効なJSONが含まれていませんでした。');
+      }
+    }
+
+    const generatedData = JSON.parse(jsonText.trim());
 
     // 3. Combine and Respond
     const finalResponse = {

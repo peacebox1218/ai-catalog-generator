@@ -10,6 +10,8 @@ interface InputFormProps {
 }
 
 const CATEGORIES = ["アパレル", "アクセサリー", "雑貨", "ガジェット"];
+const MARKETPLACES = ["Amazon", "楽天", "メルカリ", "eBay"];
+const LANGUAGES = ["日本語", "英語"];
 
 const KeyCodes = {
   comma: 188,
@@ -22,6 +24,9 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
   const [files, setFiles] = useState<File[]>([]);
   const [category, setCategory] = useState<string>('');
   const [tags, setTags] = useState<Tag[]>([]);
+  const [marketplace, setMarketplace] = useState<string>('Amazon');
+  const [language, setLanguage] = useState<string>('日本語');
+  const [generateScene, setGenerateScene] = useState<boolean>(false);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files) {
@@ -75,6 +80,9 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
     });
     formData.append('category', category);
     formData.append('keywords', JSON.stringify(tags.map(tag => tag.text)));
+    formData.append('marketplace', marketplace);
+    formData.append('language', language);
+    formData.append('generateScene', JSON.stringify(generateScene));
     onSubmit(formData);
   };
 
@@ -120,6 +128,31 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
           </select>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div>
+            <label htmlFor="marketplace" className="block text-sm font-medium text-text-main mb-2">主な販売場所</label>
+            <select
+              id="marketplace"
+              value={marketplace}
+              onChange={(e) => setMarketplace(e.target.value)}
+              className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
+            >
+              {MARKETPLACES.map(mp => <option key={mp} value={mp}>{mp}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="language" className="block text-sm font-medium text-text-main mb-2">言語</label>
+            <select
+              id="language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
+            >
+              {LANGUAGES.map(lang => <option key={lang} value={lang}>{lang}</option>)}
+            </select>
+          </div>
+        </div>
+
         <div>
           <label htmlFor="keywords" className="block text-sm font-medium text-text-main mb-2">商品の特徴を表すキーワード (3〜5個)</label>
           <div className="bg-white p-1 border border-gray-300 rounded-md shadow-sm">
@@ -141,6 +174,20 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
               }}
             />
           </div>
+        </div>
+
+        <div>
+          <label className="flex items-center space-x-3">
+            <input
+              type="checkbox"
+              checked={generateScene}
+              onChange={(e) => setGenerateScene(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+            />
+            <span className="text-sm font-medium text-text-main">
+              商品の利用シーン画像を生成する (試験的)
+            </span>
+          </label>
         </div>
 
         {error && <p className="text-red-500 text-sm animate-pulse">{error}</p>}

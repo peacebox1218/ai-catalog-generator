@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { ResultData } from '@/app/page';
-import { FiArrowLeft, FiClipboard, FiCheck, FiDownload } from 'react-icons/fi';
+import { FiArrowLeft, FiArrowRight, FiClipboard, FiCheck, FiDownload } from 'react-icons/fi';
 
 interface ResultDisplayProps {
-  result: ResultData;
+  results: ResultData[];
   onReset: () => void;
 }
 
@@ -32,23 +32,45 @@ const CopyButton: React.FC<{ textToCopy: string }> = ({ textToCopy }) => {
 };
 
 
-const ResultDisplay: React.FC<ResultDisplayProps> = ({ result, onReset }) => {
-  const [title, setTitle] = useState(result.title);
-  const [bullets, setBullets] = useState(result.bullets.join('\n'));
-  const [description, setDescription] = useState(result.description);
-  const [tags, setTags] = useState(result.tags.join(', '));
+const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [title, setTitle] = useState('');
+  const [bullets, setBullets] = useState('');
+  const [description, setDescription] = useState('');
+  const [tags, setTags] = useState('');
+
+  const currentResult = results[currentIndex];
 
   useEffect(() => {
-    setTitle(result.title);
-    setBullets(result.bullets.join('\n'));
-    setDescription(result.description);
-    setTags(result.tags.join(', '));
-  }, [result]);
+    if (currentResult) {
+      setTitle(currentResult.title);
+      setBullets(currentResult.bullets.join('\n'));
+      setDescription(currentResult.description);
+      setTags(currentResult.tags.join(', '));
+    }
+  }, [currentResult]);
+
+  const handlePrev = () => {
+    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : results.length - 1));
+  };
+
+  const handleNext = () => {
+    setCurrentIndex((prev) => (prev < results.length - 1 ? prev + 1 : 0));
+  };
+
+  if (!currentResult) {
+    return <div>結果の読み込みに失敗しました。</div>;
+  }
 
   return (
     <div className="w-full space-y-8">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-text-main">生成が完了しました！</h2>
+        <div>
+          <h2 className="text-2xl font-bold text-text-main">生成が完了しました！</h2>
+          {results.length > 1 && (
+            <p className="text-sm text-text-sub">{`${currentIndex + 1} / ${results.length}件の結果`}</p>
+          )}
+        </div>
         <button
           onClick={onReset}
           className="flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
@@ -62,10 +84,10 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ result, onReset }) => {
       <div className="bg-white rounded-lg shadow-md p-6">
         <h3 className="text-lg font-semibold mb-4">生成画像</h3>
         <div className="flex justify-center items-center p-4 border rounded-md">
-           <img src={result.imageUrl} alt="Generated product" className="max-w-full h-auto max-h-96 rounded-md" />
+           <img src={currentResult.imageUrl} alt="Generated product" className="max-w-full h-auto max-h-96 rounded-md" />
         </div>
         <a
-          href={result.imageUrl}
+          href={currentResult.imageUrl}
           download
           target="_blank"
           rel="noopener noreferrer"
@@ -74,6 +96,24 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ result, onReset }) => {
           <FiDownload />
           画像をダウンロード
         </a>
+        {results.length > 1 && (
+          <div className="mt-4 flex justify-between">
+            <button
+              onClick={handlePrev}
+              className="flex items-center gap-2 rounded-md bg-gray-200 px-4 py-2 text-sm font-semibold text-text-main hover:bg-gray-300"
+            >
+              <FiArrowLeft />
+              前の結果
+            </button>
+            <button
+              onClick={handleNext}
+              className="flex items-center gap-2 rounded-md bg-gray-200 px-4 py-2 text-sm font-semibold text-text-main hover:bg-gray-300"
+            >
+              次の結果
+              <FiArrowRight />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Generated Text Section */}

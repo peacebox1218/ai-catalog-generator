@@ -17,7 +17,7 @@ export interface ResultData {
 
 export default function HomePage() {
   const [appState, setAppState] = useState<AppState>('INPUT');
-  const [result, setResult] = useState<ResultData | null>(null);
+  const [results, setResults] = useState<ResultData[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (formData: FormData) => {
@@ -35,8 +35,8 @@ export default function HomePage() {
         throw new Error(errorData.details || 'API request failed');
       }
 
-      const resultData: ResultData = await response.json();
-      setResult(resultData);
+      const resultData: ResultData[] = await response.json();
+      setResults(resultData);
       setAppState('RESULT');
 
     } catch (e: unknown) {
@@ -52,7 +52,7 @@ export default function HomePage() {
 
   const handleReset = () => {
     setAppState('INPUT');
-    setResult(null);
+    setResults(null);
     setError(null);
   };
 
@@ -61,7 +61,7 @@ export default function HomePage() {
       case 'LOADING':
         return <LoadingSpinner />;
       case 'RESULT':
-        return result ? <ResultDisplay result={result} onReset={handleReset} /> : <LoadingSpinner />;
+        return results ? <ResultDisplay results={results} onReset={handleReset} /> : <LoadingSpinner />;
       case 'INPUT':
       default:
         return <InputForm onSubmit={handleSubmit} error={error} />;

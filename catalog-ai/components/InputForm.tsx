@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { WithContext as ReactTags, Tag } from 'react-tag-input';
 import { FiUploadCloud, FiX } from 'react-icons/fi';
 
@@ -105,7 +106,13 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
             <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
               {files.map((file, index) => (
                 <div key={index} className="relative group">
-                  <img src={URL.createObjectURL(file)} alt={file.name} className="w-full h-24 object-cover rounded-md" />
+                  <Image
+                    src={URL.createObjectURL(file)}
+                    alt={file.name}
+                    width={96}
+                    height={96}
+                    className="w-full h-24 object-cover rounded-md"
+                  />
                   <button type="button" onClick={() => removeFile(index)} className="absolute top-1 right-1 bg-black/50 text-white rounded-full p-1 text-xs opacity-0 group-hover:opacity-100 transition-opacity">
                     <FiX />
                   </button>

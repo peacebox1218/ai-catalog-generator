@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { ResultData } from '@/app/page';
 import { FiArrowLeft, FiArrowRight, FiClipboard, FiCheck, FiDownload } from 'react-icons/fi';
 
@@ -83,8 +84,14 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
       {/* Generated Image Section */}
       <div className="bg-white rounded-lg shadow-md p-6">
         <h3 className="text-lg font-semibold mb-4">生成画像</h3>
-        <div className="flex justify-center items-center p-4 border rounded-md">
-           <img src={currentResult.imageUrl} alt="Generated product" className="max-w-full h-auto max-h-96 rounded-md" />
+        <div className="relative w-full h-96">
+          <Image
+            src={currentResult.imageUrl}
+            alt="Generated product"
+            layout="fill"
+            objectFit="contain"
+            className="rounded-md"
+          />
         </div>
         <a
           href={currentResult.imageUrl}

@@ -2,9 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import cloudinary from '@/lib/cloudinary';
 import { generativeModel } from '@/lib/gemini';
 
+type CloudinaryTransformation = {
+  width?: number;
+  height?: number;
+  crop?: string;
+  gravity?: string;
+  quality?: string;
+  effect?: string;
+  [key: string]: string | number | undefined;
+};
+
 // Helper function to upload a file buffer to Cloudinary
 function uploadImageToCloudinary(buffer: Buffer, fileName: string, generateScene: boolean): Promise<string> {
-  let transformation: any[] = [
+  const transformation: CloudinaryTransformation[] = [
     { width: 1024, height: 1024, crop: "fill", gravity: "auto" },
     { quality: "auto" },
     { effect: "auto_color" }
@@ -62,7 +72,7 @@ function getPrompt(category: string, keywords: string[], marketplace: string, la
 - 生成する画像は、自然で魅力的なものにしてください。`;
   }
 
-  const marketplaceInstructions = {
+  const marketplaceInstructions: { [key: string]: string } = {
     Amazon: `
 - タイトルはAmazonのSEOを意識し、重要なキーワードを前半に含めてください。文字数は最大50文字程度。
 - 箇条書きポイントは5個生成してください。それぞれのポイントが商品のメリットを具体的に示すようにしてください。
@@ -81,7 +91,7 @@ function getPrompt(category: string, keywords: string[], marketplace: string, la
 - Description: Write a clear and detailed description. Use simple HTML tags like <b> and <br> for readability. Be mindful of an international audience; avoid slang or culturally specific references.`,
   };
 
-  const languageInstructions = {
+  const languageInstructions: { [key: string]: string } = {
     日本語: `
 # 出力形式
 応答は必ず以下のキーを持つJSON形式で、日本語で返してください。値にはMarkdownなどを含めないでください。
@@ -102,8 +112,8 @@ Your response must be in JSON format with the following keys. Please respond in 
 }`,
   };
 
-  const selectedMarketplaceInstruction = (marketplaceInstructions as any)[marketplace] || '';
-  const selectedLanguageInstruction = (languageInstructions as any)[language] || languageInstructions['日本語'];
+  const selectedMarketplaceInstruction = marketplaceInstructions[marketplace] || '';
+  const selectedLanguageInstruction = languageInstructions[language] || languageInstructions['日本語'];
 
   return `
 ${basePrompt}
@@ -171,8 +181,8 @@ export async function POST(req: NextRequest) {
           imageUrl: imageUrl,
           ...generatedData,
         });
-      } catch (e) {
-        console.error("Failed to parse JSON for image " + image.name, jsonText);
+      } catch (e: unknown) {
+        console.error("Failed to parse JSON for image " + image.name, jsonText, e);
         // パースエラーの場合もスキップ
         continue;
       }

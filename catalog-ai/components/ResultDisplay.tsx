@@ -88,8 +88,8 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
           <Image
             src={currentResult.imageUrl}
             alt="Generated product"
-            layout="fill"
-            objectFit="contain"
+            fill
+            style={{ objectFit: 'contain' }}
             className="rounded-md"
           />
         </div>

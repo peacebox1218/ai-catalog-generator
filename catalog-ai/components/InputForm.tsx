@@ -84,6 +84,8 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
     formData.append('marketplace', marketplace);
     formData.append('language', language);
     formData.append('generateScene', JSON.stringify(generateScene));
+    const toneAndManner = (event.target as HTMLFormElement).toneAndManner.value;
+    formData.append('toneAndManner', toneAndManner);
     onSubmit(formData);
   };
 
@@ -181,6 +183,20 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
               }}
             />
           </div>
+        </div>
+
+        <div>
+          <label htmlFor="toneAndManner" className="block text-sm font-medium text-text-main mb-2">
+            トーン&マナー
+            <span className="ml-2 text-xs text-text-sub">（任意）</span>
+          </label>
+          <textarea
+            id="toneAndManner"
+            name="toneAndManner"
+            rows={3}
+            className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
+            placeholder="例: 若者向けに、フレンドリーで少し絵文字を使いながら。&#10;プレゼントとして贈られることを想定し、高級感を演出。&#10;30代女性向けに、丁寧で落ち着いたトーンで。"
+          />
         </div>
 
         <div>

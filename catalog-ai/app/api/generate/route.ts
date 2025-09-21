@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import cloudinary from '@/lib/cloudinary';
-import { generativeModel } from '@/lib/gemini';
+import { generativeModel, imageGenerativeModel } from '@/lib/gemini';
 
 type CloudinaryTransformation = {
   width?: number;
@@ -153,43 +153,88 @@ export async function POST(req: NextRequest) {
 
     const results = [];
     for (const image of images) {
-      // 1. Image Processing (Cloudinary)
       const imageBuffer = Buffer.from(await image.arrayBuffer());
-      const imageUrl = await uploadImageToCloudinary(imageBuffer, image.name, generateScene);
       const imageMimeType = image.type;
 
-      // 2. Text Generation (Gemini)
-      const imagePart = await urlToGoogleGenerativeAIPart(imageUrl, imageMimeType);
-      const result = await generativeModel.generateContent([prompt, imagePart]);
-      const responseText = result.response.text();
+      if (generateScene) {
+        // New flow for scene generation
+        const imagePart = {
+          inlineData: {
+            data: imageBuffer.toString("base64"),
+            mimeType: imageMimeType,
+          },
+        };
 
-      // AIの応答からJSONブロックを堅牢に抽出する
-      let jsonText = '';
-      const markdownMatch = responseText.match(/```json\n([\s\S]*?)\n```/);
-      if (markdownMatch && markdownMatch[1]) {
-        jsonText = markdownMatch[1];
-      } else {
-        const jsonMatch = responseText.match(/{[\s\S]*}/);
-        if (jsonMatch && jsonMatch[0]) {
-          jsonText = jsonMatch[0];
+        const result = await imageGenerativeModel.generateContent([prompt, imagePart]);
+        const response = result.response;
+
+        const jsonPart = response.parts.find(part => part.text && part.text.includes('{'));
+        const imageResponsePart = response.parts.find(part => part.inlineData);
+
+        if (!jsonPart || !jsonPart.text || !imageResponsePart || !imageResponsePart.inlineData) {
+            console.error("Valid JSON or image part not found in Gemini response for image " + image.name, response.parts);
+            continue;
+        }
+
+        let jsonText = '';
+        const markdownMatch = jsonPart.text.match(/```json\n([\s\S]*?)\n```/);
+        if (markdownMatch && markdownMatch[1]) {
+          jsonText = markdownMatch[1];
         } else {
-          console.error("No valid JSON found in the API response for image " + image.name, responseText);
-          // この画像のエラーをスキップして次に進むか、ここでエラーを返すか
-          // 今回はスキップし、結果には含めない
+          const jsonMatch = jsonPart.text.match(/{[\s\S]*}/);
+          if (jsonMatch && jsonMatch[0]) {
+            jsonText = jsonMatch[0];
+          } else {
+            console.error("No valid JSON found in the text part for image " + image.name, jsonPart.text);
+            continue;
+          }
+        }
+
+        try {
+          const generatedData = JSON.parse(jsonText.trim());
+          const generatedImageBuffer = Buffer.from(imageResponsePart.inlineData.data, 'base64');
+          const newImageUrl = await uploadImageToCloudinary(generatedImageBuffer, `generated_${image.name}`, true);
+
+          results.push({
+            imageUrl: newImageUrl,
+            ...generatedData,
+          });
+        } catch (e: unknown) {
+          console.error("Failed to parse JSON or process image for " + image.name, jsonText, e);
           continue;
         }
-      }
 
-      try {
-        const generatedData = JSON.parse(jsonText.trim());
-        results.push({
-          imageUrl: imageUrl,
-          ...generatedData,
-        });
-      } catch (e: unknown) {
-        console.error("Failed to parse JSON for image " + image.name, jsonText, e);
-        // パースエラーの場合もスキップ
-        continue;
+      } else {
+        // Original flow without scene generation
+        const imageUrl = await uploadImageToCloudinary(imageBuffer, image.name, false);
+        const imagePart = await urlToGoogleGenerativeAIPart(imageUrl, imageMimeType);
+        const result = await generativeModel.generateContent([prompt, imagePart]);
+        const responseText = result.response.text();
+
+        let jsonText = '';
+        const markdownMatch = responseText.match(/```json\n([\s\S]*?)\n```/);
+        if (markdownMatch && markdownMatch[1]) {
+          jsonText = markdownMatch[1];
+        } else {
+          const jsonMatch = responseText.match(/{[\s\S]*}/);
+          if (jsonMatch && jsonMatch[0]) {
+            jsonText = jsonMatch[0];
+          } else {
+            console.error("No valid JSON found in the API response for image " + image.name, responseText);
+            continue;
+          }
+        }
+
+        try {
+          const generatedData = JSON.parse(jsonText.trim());
+          results.push({
+            imageUrl: imageUrl,
+            ...generatedData,
+          });
+        } catch (e: unknown) {
+          console.error("Failed to parse JSON for image " + image.name, jsonText, e);
+          continue;
+        }
       }
     }
 

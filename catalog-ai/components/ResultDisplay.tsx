@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { ResultData } from '@/app/page';
-import { FiArrowLeft, FiArrowRight, FiClipboard, FiCheck, FiDownload } from 'react-icons/fi';
+import { FiArrowLeft, FiArrowRight, FiClipboard, FiCheck, FiDownload, FiFileText, FiCode } from 'react-icons/fi';
 
 interface ResultDisplayProps {
   results: ResultData[];
@@ -28,6 +28,37 @@ const CopyButton: React.FC<{ textToCopy: string }> = ({ textToCopy }) => {
       aria-label="Copy to clipboard"
     >
       {copied ? <FiCheck className="text-green-500" /> : <FiClipboard />}
+    </button>
+  );
+};
+
+const CopyAsButton: React.FC<{ textToCopy: string, mode: 'text' | 'html' }> = ({ textToCopy, mode }) => {
+  const [copied, setCopied] = useState(false);
+
+  const stripHtml = (html: string) => {
+    return html.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '');
+  };
+
+  const handleCopy = () => {
+    const text = mode === 'text' ? stripHtml(textToCopy) : textToCopy;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const label = mode === 'text' ? 'テキスト形式でコピー' : 'HTML形式でコピー';
+  const Icon = mode === 'text' ? FiFileText : FiCode;
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      title={label}
+      className="p-2 text-gray-500 hover:bg-gray-100 rounded-md"
+      aria-label={label}
+    >
+      {copied ? <FiCheck className="text-green-500" /> : <Icon />}
     </button>
   );
 };
@@ -156,14 +187,17 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
         {/* Description */}
         <div>
           <label className="block text-sm font-semibold text-text-main mb-1">商品説明文</label>
-          <div className="flex items-center">
+          <div className="flex items-start">
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
               rows={6}
             />
-            <CopyButton textToCopy={description} />
+            <div className="flex flex-col ml-1">
+              <CopyAsButton textToCopy={description} mode="text" />
+              <CopyAsButton textToCopy={description} mode="html" />
+            </div>
           </div>
         </div>
 

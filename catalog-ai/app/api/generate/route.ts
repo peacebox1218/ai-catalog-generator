@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import cloudinary from '@/lib/cloudinary';
 import { generativeModel } from '@/lib/gemini';
+import { GoogleAuth } from 'google-auth-library';
 
 type CloudinaryTransformation = {
   width?: number;
@@ -12,38 +13,85 @@ type CloudinaryTransformation = {
   [key: string]: string | number | undefined;
 };
 
-// Helper function to upload a file buffer to Cloudinary
-function uploadImageToCloudinary(buffer: Buffer, fileName: string, generateScene: boolean): Promise<string> {
-  const transformation: CloudinaryTransformation[] = [
-    { width: 1024, height: 1024, crop: "fill", gravity: "auto" },
-    { quality: "auto" },
-    { effect: "auto_color" }
-  ];
-
-  if (!generateScene) {
-    transformation.unshift({ effect: "background_removal" });
-  }
-
+// Refactored helper function to upload a file buffer to Cloudinary with transformations
+function uploadImageToCloudinary(buffer: Buffer, fileName: string, transformation: CloudinaryTransformation[]): Promise<string> {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder: 'catalog-ai',
-        public_id: fileName.split('.')[0],
+        public_id: `generated/${fileName.split('.')[0]}-${Date.now()}`,
         transformation: transformation
       },
       (error, result) => {
-        if (error) {
-          return reject(error);
-        }
-        if (result) {
-          resolve(result.secure_url);
-        } else {
-          reject(new Error('Cloudinary upload result is undefined.'));
-        }
+        if (error) { return reject(error); }
+        if (result) { resolve(result.secure_url); }
+        else { reject(new Error('Cloudinary upload result is undefined.')); }
       }
     );
     uploadStream.end(buffer);
   });
+}
+
+// Helper function to generate a scene using Imagen with proper authentication
+async function generateSceneWithImagen(imageBuffer: Buffer, prompt: string): Promise<Buffer> {
+  const projectId = process.env.GCP_PROJECT_ID;
+  const location = process.env.GCP_LOCATION;
+
+  if (!projectId || !location) {
+    throw new Error("GCP_PROJECT_ID and GCP_LOCATION environment variables must be set.");
+  }
+
+  const auth = new GoogleAuth({
+    scopes: 'https://www.googleapis.com/auth/cloud-platform'
+  });
+  const client = await auth.getClient();
+  const accessToken = (await client.getAccessToken())?.token;
+
+  if (!accessToken) {
+    throw new Error("Failed to obtain GCP access token.");
+  }
+
+  const url = `https://${location}-aiplatform.googleapis.com/v1/projects/${projectId}/locations/${location}/publishers/google/models/imagegeneration@006:predict`;
+
+  const requestBody = {
+    instances: [
+      {
+        prompt: prompt,
+        image: {
+          bytesBase64Encoded: imageBuffer.toString('base64')
+        },
+      }
+    ],
+    parameters: {
+      editConfig: {
+        "editMode": "product-image"
+      }
+    }
+  };
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json; charset=utf-8',
+    },
+    body: JSON.stringify(requestBody),
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    console.error("Imagen API Error:", errorBody);
+    throw new Error(`Imagen API request failed with status ${response.status}`);
+  }
+
+  const data = await response.json();
+  if (!data.predictions || !data.predictions[0] || !data.predictions[0].bytesBase64Encoded) {
+    console.error("Invalid response from Imagen API:", data);
+    throw new Error("Invalid response structure from Imagen API.");
+  }
+  const generatedImageBase64 = data.predictions[0].bytesBase64Encoded;
+
+  return Buffer.from(generatedImageBase64, 'base64');
 }
 
 async function urlToGoogleGenerativeAIPart(url: string, mimeType: string) {
@@ -149,18 +197,38 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const prompt = getPrompt(category, keywords, marketplace, language, generateScene, toneAndManner);
+    const textPrompt = getPrompt(category, keywords, marketplace, language, generateScene, toneAndManner);
 
     const results = [];
     for (const image of images) {
-      // 1. Image Processing (Cloudinary)
       const imageBuffer = Buffer.from(await image.arrayBuffer());
-      const imageUrl = await uploadImageToCloudinary(imageBuffer, image.name, generateScene);
       const imageMimeType = image.type;
+      let finalImageUrl;
+
+      if (generateScene) {
+        // Generate a scene with Imagen
+        const imageGenPrompt = `A high-quality, realistic photograph of the product placed in a lifestyle setting related to '${category}'. The background should be visually appealing and relevant to the product's use.`;
+        const generatedImageBuffer = await generateSceneWithImagen(imageBuffer, imageGenPrompt);
+        const standardTransformations: CloudinaryTransformation[] = [
+            { width: 1024, height: 1024, crop: "fill", gravity: "auto" },
+            { quality: "auto" },
+            { effect: "auto_color" }
+        ];
+        finalImageUrl = await uploadImageToCloudinary(generatedImageBuffer, `scene_${image.name}`, standardTransformations);
+      } else {
+        // Just remove background using Cloudinary
+        const bgRemovalTransformations: CloudinaryTransformation[] = [
+          { width: 1024, height: 1024, crop: "fill", gravity: "auto" },
+          { quality: "auto" },
+          { effect: "auto_color" },
+          { effect: "background_removal" }
+        ];
+        finalImageUrl = await uploadImageToCloudinary(imageBuffer, `bg_removed_${image.name}`, bgRemovalTransformations);
+      }
 
       // 2. Text Generation (Gemini)
-      const imagePart = await urlToGoogleGenerativeAIPart(imageUrl, imageMimeType);
-      const result = await generativeModel.generateContent([prompt, imagePart]);
+      const imagePart = await urlToGoogleGenerativeAIPart(finalImageUrl, imageMimeType);
+      const result = await generativeModel.generateContent([textPrompt, imagePart]);
       const responseText = result.response.text();
 
       // AIの応答からJSONブロックを堅牢に抽出する
@@ -183,7 +251,7 @@ export async function POST(req: NextRequest) {
       try {
         const generatedData = JSON.parse(jsonText.trim());
         results.push({
-          imageUrl: imageUrl,
+          imageUrl: finalImageUrl,
           ...generatedData,
         });
       } catch (e: unknown) {
@@ -192,6 +260,22 @@ export async function POST(req: NextRequest) {
         continue;
       }
     }
+
+    if (results.length === 0) {
+      return NextResponse.json({ error: 'Failed to generate catalog for any image.', details: 'No valid response from AI.' }, { status: 500 });
+    }
+
+    return NextResponse.json(results, { status: 200 });
+
+  } catch (error) {
+    console.error('Error generating catalog:', error);
+    let errorMessage = 'An unknown error occurred.';
+    if (error instanceof Error) {
+        errorMessage = error.message;
+    }
+    return NextResponse.json({ error: 'Failed to generate catalog.', details: errorMessage }, { status: 500 });
+  }
+}
 
     if (results.length === 0) {
       return NextResponse.json({ error: 'Failed to generate catalog for any image.', details: 'No valid response from AI.' }, { status: 500 });

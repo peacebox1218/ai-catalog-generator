@@ -10,14 +10,23 @@ interface ResultDisplayProps {
   onReset: () => void;
 }
 
-const CopyButton: React.FC<{ textToCopy: string }> = ({ textToCopy }) => {
+const CopyButton: React.FC<{ textToCopy: string, isHtml?: boolean }> = ({ textToCopy, isHtml = false }) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(textToCopy).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    if (isHtml) {
+      const blob = new Blob([textToCopy], { type: 'text/html' });
+      const clipboardItem = new ClipboardItem({ 'text/html': blob });
+      navigator.clipboard.write([clipboardItem]).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      });
+    } else {
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      });
+    }
   };
 
   return (
@@ -25,7 +34,7 @@ const CopyButton: React.FC<{ textToCopy: string }> = ({ textToCopy }) => {
       type="button"
       onClick={handleCopy}
       className="p-2 text-gray-500 hover:bg-gray-100 rounded-md"
-      aria-label="Copy to clipboard"
+      aria-label={isHtml ? "Copy HTML" : "Copy to clipboard"}
     >
       {copied ? <FiCheck className="text-green-500" /> : <FiClipboard />}
     </button>
@@ -39,6 +48,7 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
   const [bullets, setBullets] = useState('');
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState('');
+  const [descriptionView, setDescriptionView] = useState<'raw' | 'html'>('raw');
 
   const currentResult = results[currentIndex];
 
@@ -155,15 +165,45 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
 
         {/* Description */}
         <div>
-          <label className="block text-sm font-semibold text-text-main mb-1">商品説明文</label>
-          <div className="flex items-center">
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
-              rows={6}
-            />
-            <CopyButton textToCopy={description} />
+          <div className="flex justify-between items-center mb-1">
+            <label className="block text-sm font-semibold text-text-main">商品説明文</label>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setDescriptionView('raw')}
+                className={`text-sm font-medium px-2 py-1 rounded-md ${descriptionView === 'raw' ? 'bg-primary text-white' : 'bg-gray-200 text-text-sub'}`}
+              >
+                テキスト
+              </button>
+              <button
+                onClick={() => setDescriptionView('html')}
+                className={`text-sm font-medium px-2 py-1 rounded-md ${descriptionView === 'html' ? 'bg-primary text-white' : 'bg-gray-200 text-text-sub'}`}
+              >
+                HTML
+              </button>
+            </div>
+          </div>
+          <div className="flex items-start">
+            {descriptionView === 'raw' ? (
+              <div className="flex items-center w-full">
+                <textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
+                  rows={6}
+                />
+                <CopyButton textToCopy={description} />
+              </div>
+            ) : (
+              <div className="relative w-full">
+                <div
+                  className="w-full p-2 border border-gray-300 rounded-md bg-gray-50 h-auto min-h-[120px]"
+                  dangerouslySetInnerHTML={{ __html: description }}
+                />
+                <div className="absolute top-1 right-1">
+                  <CopyButton textToCopy={description} isHtml={true} />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

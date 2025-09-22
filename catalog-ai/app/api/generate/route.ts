@@ -276,19 +276,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to generate catalog.', details: errorMessage }, { status: 500 });
   }
 }
-
-    if (results.length === 0) {
-      return NextResponse.json({ error: 'Failed to generate catalog for any image.', details: 'No valid response from AI.' }, { status: 500 });
-    }
-
-    return NextResponse.json(results, { status: 200 });
-
-  } catch (error) {
-    console.error('Error generating catalog:', error);
-    let errorMessage = 'An unknown error occurred.';
-    if (error instanceof Error) {
-        errorMessage = error.message;
-    }
-    return NextResponse.json({ error: 'Failed to generate catalog.', details: errorMessage }, { status: 500 });
-  }
-}

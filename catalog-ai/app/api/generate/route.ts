@@ -228,8 +228,14 @@ export async function POST(req: NextRequest) {
 
       // 2. Text Generation (Gemini)
       const imagePart = await urlToGoogleGenerativeAIPart(finalImageUrl, imageMimeType);
-      const result = await generativeModel.generateContent([textPrompt, imagePart]);
-      const responseText = result.response.text();
+      const result = await generativeModel.generateContent({
+        contents: [{ role: 'user', parts: [{ text: textPrompt }, imagePart] }],
+      });
+      const response = result.response;
+      if (!response.candidates?.[0]?.content?.parts?.[0]) {
+          throw new Error("Invalid response structure from Gemini API.");
+      }
+      const responseText = response.candidates[0].content.parts.map(part => part.text).join("");
 
       // AIの応答からJSONブロックを堅牢に抽出する
       let jsonText = '';

@@ -1,12 +1,10 @@
-import { VertexAI } from '@google-cloud/vertexai';
+import { GenerativeModel, VertexAI } from '@google-cloud/vertexai';
 import fs from 'fs';
 import path from 'path';
 
-let generativeModel: any;
-
 // This function sets up the credentials and initializes the model.
 // It's designed to run only once when the module is first imported.
-const setupVertexAI = () => {
+const setupVertexAI = (): GenerativeModel => {
   // Check if the environment variable with the JSON content exists.
   if (process.env.GCP_CREDENTIALS) {
     const credentialsJson = process.env.GCP_CREDENTIALS;
@@ -66,14 +64,32 @@ const setupVertexAI = () => {
           'Generative model is not initialized. Set the GCP_CREDENTIALS environment variable.'
         );
         // Return a response that mimics the expected structure to avoid breaking the UI.
-        const response = { text: () => 'Error: AI model is not configured.' };
-        return { response };
+        return Promise.resolve({
+          response: {
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [{ text: 'Error: AI model is not configured.' }],
+                },
+                finishReason: 'OTHER',
+                safetyRatings: [],
+                tokenCount: 0,
+              },
+            ],
+            usageMetadata: {
+              totalTokenCount: 0,
+              promptTokenCount: 0,
+              candidatesTokenCount: 0,
+            },
+          },
+        });
       },
-    };
+    } as unknown as GenerativeModel;
   }
 };
 
 // Initialize the model when the module is loaded.
-generativeModel = setupVertexAI();
+const generativeModel = setupVertexAI();
 
 export { generativeModel };

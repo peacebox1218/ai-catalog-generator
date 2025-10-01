@@ -46,7 +46,7 @@ const setupVertexAI = (): GenerativeModel => {
 
       // Instantiate the generative model.
       return vertex_ai.getGenerativeModel({
-        model: 'gemini-1.5-flash',
+        model: 'imagegeneration@006',
       });
     } catch (error) {
       console.error('Failed to initialize Vertex AI:', error);

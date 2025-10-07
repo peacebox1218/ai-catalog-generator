@@ -62,10 +62,10 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
   };
 
   const handleAddTag = (tag: Tag) => {
-    if (tags.length < 5) {
+    if (tags.length < 10) {
       setTags([...tags, { ...tag, className: 'bg-primary text-white px-3 py-1 rounded-full text-sm flex items-center gap-2' }]);
     } else {
-      alert('キーワードは最大5個まで入力できます。');
+      alert('キーワードは最大10個まで入力できます。');
     }
   };
 
@@ -163,7 +163,7 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, error }) => {
         </div>
 
         <div>
-          <label htmlFor="keywords" className="block text-sm font-medium text-text-main mb-2">商品の特徴を表すキーワード (3〜5個)</label>
+          <label htmlFor="keywords" className="block text-sm font-medium text-text-main mb-2">商品の特徴を表すキーワード (3〜10個)</label>
           <div className="bg-white p-1 border border-gray-300 rounded-md shadow-sm">
             <ReactTags
               tags={tags}

@@ -207,7 +207,7 @@ export async function POST(req: NextRequest) {
 
       if (generateScene) {
         // Generate a scene with Imagen
-        const imageGenPrompt = `A high-quality, realistic photograph of the product placed in a lifestyle setting related to '${category}'. The background should be visually appealing and relevant to the product's use.`;
+        const imageGenPrompt = `A high-quality, realistic photograph of the product in a natural lifestyle setting. The setting should be directly related to the product's category '${category}' and its keywords '${keywords.join(', ')}'. The image should be well-lit, visually appealing, and evoke a sense of desire in the potential customer. Avoid plain or abstract backgrounds.`;
         const generatedImageBuffer = await generateSceneWithImagen(imageBuffer, imageGenPrompt);
         const standardTransformations: CloudinaryTransformation[] = [
             { width: 1024, height: 1024, crop: "fill", gravity: "auto" },

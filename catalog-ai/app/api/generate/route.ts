@@ -106,19 +106,10 @@ async function urlToGoogleGenerativeAIPart(url: string, mimeType: string) {
 }
 
 // Helper function to generate a dynamic prompt
-function getPrompt(category: string, keywords: string[], marketplace: string, language: string, generateScene: boolean, toneAndManner: string): string {
-  let basePrompt = `
+function getPrompt(keywords: string[], marketplace: string, language: string): string {
+  const basePrompt = `
 あなたはプロのECサイト向けコピーライター兼マーケティング担当者です。
-提供された商品画像、カテゴリ、キーワードを基に、消費者の購買意欲を掻き立てる魅力的な商品カタログ情報を生成してください。`;
-
-  if (generateScene) {
-    basePrompt += `
-
-# 追加指示
-- 商品が実際に使われているリアルなシーンを想像させる背景を画像に追加してください。
-- 例えば、商品が「マグカップ」なら、カフェのテーブルやオフィスのデスクに置かれているような情景を描写してください。
-- 生成する画像は、自然で魅力的なものにしてください。`;
-  }
+提供された商品画像とキーワードを基に、消費者の購買意欲を掻き立てる魅力的な商品カタログ情報を生成してください。`;
 
   const marketplaceInstructions: { [key: string]: string } = {
     Amazon: `
@@ -162,19 +153,14 @@ Your response must be in JSON format with the following keys. Please respond in 
 
   const selectedMarketplaceInstruction = marketplaceInstructions[marketplace] || '';
   const selectedLanguageInstruction = languageInstructions[language] || languageInstructions['日本語'];
-  const toneAndMannerInstruction = toneAndManner ? `
-# トーン&マナー
-${toneAndManner}
-` : '';
 
   return `
 ${basePrompt}
 
 # 入力情報
-- 商品カテゴリ: ${category}
 - 訴求キーワード: ${keywords.join(', ')}
 - 対象マーケットプレイス: ${marketplace}
-${toneAndMannerInstruction}
+
 # 指示
 ${selectedMarketplaceInstruction}
 ${selectedLanguageInstruction}
@@ -186,18 +172,21 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const images = formData.getAll('images') as File[];
-    const category = formData.get('category') as string;
     const keywords = JSON.parse(formData.get('keywords') as string) as string[];
     const marketplace = formData.get('marketplace') as string;
     const language = formData.get('language') as string;
-    const generateScene = JSON.parse(formData.get('generateScene') as string) as boolean;
-    const toneAndManner = formData.get('toneAndManner') as string;
 
-    if (!images || images.length === 0 || !category || !keywords || keywords.length === 0) {
+    // The 'generateScene' feature is removed from the UI. We force it to false.
+    const generateScene = false;
+    // The 'category' and 'toneAndManner' are removed. We can use default/empty values.
+    const category = formData.get('category') as string || 'その他'; // Fallback category
+    formData.get('toneAndManner'); // Empty string
+
+    if (!images || images.length === 0 || !keywords || keywords.length === 0) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const textPrompt = getPrompt(category, keywords, marketplace, language, generateScene, toneAndManner);
+    const textPrompt = getPrompt(keywords, marketplace, language);
 
     const results = [];
     for (const image of images) {

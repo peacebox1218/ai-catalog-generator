@@ -109,49 +109,92 @@ async function urlToGoogleGenerativeAIPart(url: string, mimeType: string) {
 function getPrompt(keywords: string[], marketplace: string, language: string): string {
   const basePrompt = `
 あなたはプロのECサイト向けコピーライター兼マーケティング担当者です。
-提供された商品画像とキーワードを基に、消費者の購買意欲を掻き立てる魅力的な商品カタログ情報を生成してください。`;
+提供された商品画像とキーワードを基に、消費者の購買意欲を掻き立てる魅力的な商品カタログ情報を生成してください。
+入力情報だけでは不足する場合、Webで情報を補完し、その情報源のURLを必ず sourceURL フィールドに記載してください。`;
 
   const marketplaceInstructions: { [key: string]: string } = {
     Amazon: `
-- タイトルはAmazonのSEOを意識し、重要なキーワードを前半に含めてください。文字数は最大50文字程度。
-- 箇条書きポイントは5個生成してください。それぞれのポイントが商品のメリットを具体的に示すようにしてください。
-- 商品説明は、Amazonのガイドラインに沿ったHTMLタグ（<b>, <br>）を適宜使用して、読みやすく構成してください。`,
+# 指示
+- Amazonの規約とSEOを意識し、以下のJSON形式で出力してください。
+- タイトルは重要なキーワードを前半に含め、最大50文字で作成してください。
+-箇条書き(bullets)は5個作成し、商品の利点を具体的に説明してください。
+- 検索キーワード(searchTerms)は、顧客が検索しそうな単語を5つ以上設定してください。
+- 説明(description)では、<b> <br> タグを使用して読みやすくしてください。
+
+# 出力形式 (JSON)
+\`\`\`json
+{
+  "title": "string",
+  "bullets": "string[]",
+  "description": "string",
+  "searchTerms": "string[]",
+  "sourceURL": "string | null"
+}
+\`\`\``,
     楽天: `
-- タイトルは【】やキャッチーな言葉を使い、楽天の検索で目立つように工夫してください。文字数は最大60文字程度。
-- 箇条書きは「■」や「◆」などの記号を使って装飾し、視覚的にアピールしてください。
-- 商品説明は、楽天のユーザー層を意識し、少し賑やかで親しみやすいトーンで記述してください。`,
+# 指示
+- 楽天市場の賑やかな雰囲気に合わせ、以下のJSON形式で出力してください。
+- タイトルは【】やキャッチーな言葉を使い、最大60文字で作成してください。
+- PC用キャッチコピー(catchCopyPC)とモバイル用キャッチコピー(catchCopyMobile)をそれぞれ作成してください。
+- 商品説明(description)は、「■」や「◆」を使い、絵文字も交えて楽しく装飾してください。
+
+# 出力形式 (JSON)
+\`\`\`json
+{
+  "title": "string",
+  "catchCopyPC": "string",
+  "catchCopyMobile": "string",
+  "description": "string",
+  "sourceURL": "string | null"
+}
+\`\`\``,
     メルカリ: `
-- タイトルは「【美品】」や「【新品未使用】」など、商品の状態を示す言葉を入れると効果的です。
-- 商品説明は、購入を検討している人への語りかけるような、丁寧で親しみやすい文章を心がけてください。絵文字の使用も効果的です。
-- ハッシュタグは、メルカリの検索でよく使われるニッチなキーワードも含めて、10個以上設定してください。`,
+# 指示
+- メルカリユーザーに親しみやすさを感じさせるように、以下のJSON形式で出力してください。
+- タイトルには【美品】【新品】など商品の状態がわかる言葉を入れてください。
+- 商品の状態(condition)は、「新品、未使用」「目立った傷や汚れなし」などから選択してください。
+- 説明(description)は、丁寧な言葉遣いで、絵文字を効果的に使用してください。
+- ハッシュタグ(hashtags)は、ニッチなものも含めて10個以上設定してください。
+
+# 出力形式 (JSON)
+\`\`\`json
+{
+  "title": "string",
+  "description": "string",
+  "condition": "string",
+  "hashtags": "string[]",
+  "sourceURL": "string | null"
+}
+\`\`\``,
     eBay: `
-- Title: Create a concise and keyword-rich title for eBay's search algorithm. Maximum 80 characters.
-- Bullets: Generate 5 bullet points highlighting key features and benefits for an international audience.
-- Description: Write a clear and detailed description. Use simple HTML tags like <b> and <br> for readability. Be mindful of an international audience; avoid slang or culturally specific references.`,
+# 指示
+- Create a listing for an international audience on eBay. Output in the following JSON format.
+- The title should be concise and keyword-rich, up to 80 characters.
+- Item specifics (itemSpecifics) must include 'Brand', 'Color', and other relevant details.
+- The description should be clear and detailed, using simple HTML like <b> and <br>.
+
+# Output Format (JSON)
+\`\`\`json
+{
+  "title": "string",
+  "description": "string",
+  "itemSpecifics": {
+    "Brand": "string",
+    "Color": "string",
+    "Type": "string"
+  },
+  "sourceURL": "string | null"
+}
+\`\`\``,
   };
 
   const languageInstructions: { [key: string]: string } = {
-    日本語: `
-# 出力形式
-応答は必ず以下のキーを持つJSON形式で、日本語で返してください。値にはMarkdownなどを含めないでください。
-{
-  "title": "string",
-  "bullets": "string[]",
-  "description": "string",
-  "tags": "string[]"
-}`,
-    英語: `
-# Output Format
-Your response must be in JSON format with the following keys. Please respond in English. Do not include Markdown.
-{
-  "title": "string",
-  "bullets": "string[]",
-  "description": "string",
-  "tags": "string[]"
-}`,
+    日本語: `# 言語: 日本語`,
+    英語: `# Language: English`,
   };
 
-  const selectedMarketplaceInstruction = marketplaceInstructions[marketplace] || '';
+  // Use a fallback for marketplace to avoid errors if the marketplace is not found.
+  const selectedMarketplaceInstruction = marketplaceInstructions[marketplace] || marketplaceInstructions['Amazon'];
   const selectedLanguageInstruction = languageInstructions[language] || languageInstructions['日本語'];
 
   return `
@@ -161,9 +204,8 @@ ${basePrompt}
 - 訴求キーワード: ${keywords.join(', ')}
 - 対象マーケットプレイス: ${marketplace}
 
-# 指示
-${selectedMarketplaceInstruction}
 ${selectedLanguageInstruction}
+${selectedMarketplaceInstruction}
   `;
 }
 

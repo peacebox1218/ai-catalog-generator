@@ -10,23 +10,16 @@ interface ResultDisplayProps {
   onReset: () => void;
 }
 
-const CopyButton: React.FC<{ textToCopy: string, isHtml?: boolean }> = ({ textToCopy, isHtml = false }) => {
+const CopyButton: React.FC<{ textToCopy: string }> = ({ textToCopy }) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
-    if (isHtml) {
-      const blob = new Blob([textToCopy], { type: 'text/html' });
-      const clipboardItem = new ClipboardItem({ 'text/html': blob });
-      navigator.clipboard.write([clipboardItem]).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      });
-    } else {
-      navigator.clipboard.writeText(textToCopy).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      });
-    }
+    navigator.clipboard.writeText(textToCopy).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }, (err) => {
+      console.error('Could not copy text: ', err);
+    });
   };
 
   return (
@@ -34,7 +27,7 @@ const CopyButton: React.FC<{ textToCopy: string, isHtml?: boolean }> = ({ textTo
       type="button"
       onClick={handleCopy}
       className="p-2 text-gray-500 hover:bg-gray-100 rounded-md"
-      aria-label={isHtml ? "Copy HTML" : "Copy to clipboard"}
+      aria-label="Copy to clipboard"
     >
       {copied ? <FiCheck className="text-green-500" /> : <FiClipboard />}
     </button>

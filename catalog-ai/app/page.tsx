@@ -1,9 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from 'next/dynamic';
 import InputForm from "@/components/InputForm";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import ResultDisplay from "@/components/ResultDisplay";
+
+const DynamicResultDisplay = dynamic(
+  () => import('@/components/ResultDisplay'),
+  {
+    ssr: false,
+    loading: () => <LoadingSpinner />
+  }
+);
 
 export type AppState = 'INPUT' | 'LOADING' | 'RESULT';
 
@@ -61,7 +69,7 @@ export default function HomePage() {
       case 'LOADING':
         return <LoadingSpinner />;
       case 'RESULT':
-        return results ? <ResultDisplay results={results} onReset={handleReset} /> : <LoadingSpinner />;
+        return results && results.length > 0 ? <DynamicResultDisplay results={results} onReset={handleReset} /> : <LoadingSpinner />;
       case 'INPUT':
       default:
         return <InputForm onSubmit={handleSubmit} error={error} />;

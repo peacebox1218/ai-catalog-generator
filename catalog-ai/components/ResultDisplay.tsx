@@ -3,36 +3,16 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { ResultData } from '@/app/page';
-import { FiArrowLeft, FiArrowRight, FiClipboard, FiCheck, FiDownload } from 'react-icons/fi';
+import { FiArrowLeft, FiArrowRight, FiDownload } from 'react-icons/fi';
 
 interface ResultDisplayProps {
   results: ResultData[];
   onReset: () => void;
 }
 
-const CopyButton: React.FC<{ textToCopy: string }> = ({ textToCopy }) => {
-  const [copied, setCopied] = useState(false);
+import dynamic from 'next/dynamic';
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(textToCopy).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }, (err) => {
-      console.error('Could not copy text: ', err);
-    });
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      className="p-2 text-gray-500 hover:bg-gray-100 rounded-md"
-      aria-label="Copy to clipboard"
-    >
-      {copied ? <FiCheck className="text-green-500" /> : <FiClipboard />}
-    </button>
-  );
-};
+const DynamicCopyButton = dynamic(() => import('./CopyButton'), { ssr: false });
 
 
 const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
@@ -46,10 +26,10 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
 
   useEffect(() => {
     if (currentResult) {
-      setTitle(currentResult.title);
-      setBullets(currentResult.bullets.join('\n'));
-      setDescription(currentResult.description);
-      setTags(currentResult.tags.join(', '));
+      setTitle(currentResult.title || '');
+      setBullets(Array.isArray(currentResult.bullets) ? currentResult.bullets.join('\n') : '');
+      setDescription(currentResult.description || '');
+      setTags(Array.isArray(currentResult.tags) ? currentResult.tags.join(', ') : '');
     }
   }, [currentResult]);
 
@@ -137,7 +117,7 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
               className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary resize-none"
               rows={2}
             />
-            <CopyButton textToCopy={title} />
+            <DynamicCopyButton textToCopy={title} />
           </div>
         </div>
 
@@ -151,7 +131,7 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
               className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
               rows={5}
             />
-            <CopyButton textToCopy={bullets} />
+            <DynamicCopyButton textToCopy={bullets} />
           </div>
         </div>
 
@@ -165,7 +145,7 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
               className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
               rows={8}
             />
-            <CopyButton textToCopy={description} />
+            <DynamicCopyButton textToCopy={description} />
           </div>
         </div>
 
@@ -179,7 +159,7 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
               className="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary"
               rows={2}
             />
-            <CopyButton textToCopy={tags} />
+            <DynamicCopyButton textToCopy={tags} />
           </div>
         </div>
       </div>

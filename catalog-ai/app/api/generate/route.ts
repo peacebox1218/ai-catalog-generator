@@ -151,18 +151,21 @@ function getPrompt(keywords: string[], marketplace: string, language: string): s
     メルカリ: `
 # 指示
 - メルカリユーザーに親しみやすさを感じさせるように、以下のJSON形式で出力してください。
+- **入力情報から読み取れない情報（使用回数、動作確認状況など）は絶対に含めないでください。**
 - タイトルには【美品】【新品】など商品の状態がわかる言葉を入れてください。
+- 箇条書き(bullets)は5個作成し、商品の利点を具体的に説明してください。
 - 商品の状態(condition)は、「新品、未使用」「目立った傷や汚れなし」などから選択してください。
 - 説明(description)は、丁寧な言葉遣いで、絵文字を効果的に使用してください。
-- ハッシュタグ(hashtags)は、ニッチなものも含めて10個以上設定してください。
+- 検索キーワード(searchTerms)は、顧客が検索しそうな単語を5つ以上設定してください。
 
 # 出力形式 (JSON)
 \`\`\`json
 {
   "title": "string",
+  "bullets": "string[]",
   "description": "string",
   "condition": "string",
-  "hashtags": "string[]",
+  "searchTerms": "string[]",
   "sourceURL": "string | null"
 }
 \`\`\``,

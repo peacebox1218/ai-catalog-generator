@@ -18,9 +18,11 @@ export type AppState = 'INPUT' | 'LOADING' | 'RESULT';
 export interface ResultData {
   imageUrl: string;
   title: string;
-  bullets: string[];
+  bullets?: string[];
   description: string;
-  tags: string[];
+  tags?: string[];
+  searchTerms?: string[];
+  [key: string]: string | string[] | undefined | null;
 }
 
 export default function HomePage() {

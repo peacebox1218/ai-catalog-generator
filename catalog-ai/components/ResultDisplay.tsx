@@ -29,7 +29,12 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ results, onReset }) => {
       setTitle(currentResult.title || '');
       setBullets(Array.isArray(currentResult.bullets) ? currentResult.bullets.join('\n') : '');
       setDescription(currentResult.description || '');
-      setTags(Array.isArray(currentResult.tags) ? currentResult.tags.join(', ') : '');
+
+      // Prioritize new `searchTerms` field, fallback to old `tags` field
+      const searchTerms = Array.isArray(currentResult.searchTerms) ? currentResult.searchTerms : [];
+      const legacyTags = Array.isArray(currentResult.tags) ? currentResult.tags : [];
+      const allTags = [...searchTerms, ...legacyTags];
+      setTags(allTags.join(', '));
     }
   }, [currentResult]);
 

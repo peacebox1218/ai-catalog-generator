@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import cloudinary from '@/lib/cloudinary';
 import { generativeModel } from '@/lib/gemini';
-import { GoogleAuth } from 'google-auth-library';
 
 type CloudinaryTransformation = {
   width?: number;
@@ -33,66 +32,66 @@ function uploadImageToCloudinary(buffer: Buffer, fileName: string, transformatio
 }
 
 // Helper function to generate a scene using Imagen with proper authentication
-async function generateSceneWithImagen(imageBuffer: Buffer, prompt: string): Promise<Buffer> {
-  const projectId = process.env.GCP_PROJECT_ID;
-  const location = process.env.GCP_LOCATION;
+// async function generateSceneWithImagen(imageBuffer: Buffer, prompt: string): Promise<Buffer> {
+//   const projectId = process.env.GCP_PROJECT_ID;
+//   const location = process.env.GCP_LOCATION;
 
-  if (!projectId || !location) {
-    throw new Error("GCP_PROJECT_ID and GCP_LOCATION environment variables must be set.");
-  }
-
-  const auth = new GoogleAuth({
-    scopes: 'https://www.googleapis.com/auth/cloud-platform'
-  });
-  const client = await auth.getClient();
-  const accessToken = (await client.getAccessToken())?.token;
-
-  if (!accessToken) {
-    throw new Error("Failed to obtain GCP access token.");
-  }
-
-  const url = `https://${location}-aiplatform.googleapis.com/v1/projects/${projectId}/locations/${location}/publishers/google/models/imagegeneration@006:predict`;
-
-  const requestBody = {
-    instances: [
-      {
-        prompt: prompt,
-        image: {
-          bytesBase64Encoded: imageBuffer.toString('base64')
-        },
-      }
-    ],
-    parameters: {
-      editConfig: {
-        "editMode": "product-image"
-      }
-    }
-  };
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${accessToken}`,
-      'Content-Type': 'application/json; charset=utf-8',
-    },
-    body: JSON.stringify(requestBody),
-  });
-
-  if (!response.ok) {
-    const errorBody = await response.text();
-    console.error("Imagen API Error:", errorBody);
-    throw new Error(`Imagen API request failed with status ${response.status}`);
-  }
-
-  const data = await response.json();
-  if (!data.predictions || !data.predictions[0] || !data.predictions[0].bytesBase64Encoded) {
-    console.error("Invalid response from Imagen API:", data);
-    throw new Error("Invalid response structure from Imagen API.");
-  }
-  const generatedImageBase64 = data.predictions[0].bytesBase64Encoded;
-
-  return Buffer.from(generatedImageBase64, 'base64');
-}
+//   if (!projectId || !location) {
+//     throw new Error("GCP_PROJECT_ID and GCP_LOCATION environment variables must be set.");
+//   }
+//
+//   const auth = new GoogleAuth({
+//     scopes: 'https://www.googleapis.com/auth/cloud-platform'
+//   });
+//   const client = await auth.getClient();
+//   const accessToken = (await client.getAccessToken())?.token;
+//
+//   if (!accessToken) {
+//     throw new Error("Failed to obtain GCP access token.");
+//   }
+//
+//   const url = `https://${location}-aiplatform.googleapis.com/v1/projects/${projectId}/locations/${location}/publishers/google/models/imagegeneration@006:predict`;
+//
+//   const requestBody = {
+//     instances: [
+//       {
+//         prompt: prompt,
+//         image: {
+//           bytesBase64Encoded: imageBuffer.toString('base64')
+//         },
+//       }
+//     ],
+//     parameters: {
+//       editConfig: {
+//         "editMode": "product-image"
+//       }
+//     }
+//   };
+//
+//   const response = await fetch(url, {
+//     method: 'POST',
+//     headers: {
+//       'Authorization': `Bearer ${accessToken}`,
+//       'Content-Type': 'application/json; charset=utf-8',
+//     },
+//     body: JSON.stringify(requestBody),
+//   });
+//
+//   if (!response.ok) {
+//     const errorBody = await response.text();
+//     console.error("Imagen API Error:", errorBody);
+//     throw new Error(`Imagen API request failed with status ${response.status}`);
+//   }
+//
+//   const data = await response.json();
+//   if (!data.predictions || !data.predictions[0] || !data.predictions[0].bytesBase64Encoded) {
+//     console.error("Invalid response from Imagen API:", data);
+//     throw new Error("Invalid response structure from Imagen API.");
+//   }
+//   const generatedImageBase64 = data.predictions[0].bytesBase64Encoded;
+//
+//   return Buffer.from(generatedImageBase64, 'base64');
+// }
 
 async function urlToGoogleGenerativeAIPart(url: string, mimeType: string) {
     const response = await fetch(url);
@@ -106,10 +105,15 @@ async function urlToGoogleGenerativeAIPart(url: string, mimeType: string) {
 }
 
 // Helper function to generate a dynamic prompt
-function getPrompt(keywords: string[], marketplace: string, language: string): string {
+function getPrompt(
+  keywords: string[],
+  marketplace: string,
+  language: string,
+  additionalData: { [key: string]: string }
+): string {
   const basePrompt = `
 あなたはプロのECサイト向けコピーライター兼マーケティング担当者です。
-提供された商品画像とキーワードを基に、消費者の購買意欲を掻き立てる魅力的な商品カタログ情報を生成してください。
+提供された商品画像とキーワード、および追加情報を基に、消費者の購買意欲を掻き立てる魅力的な商品カタログ情報を生成してください。
 入力情報だけでは不足する場合、Webで情報を補完し、その情報源のURLを必ず sourceURL フィールドに記載してください。`;
 
   const marketplaceInstructions: { [key: string]: string } = {
@@ -117,9 +121,10 @@ function getPrompt(keywords: string[], marketplace: string, language: string): s
 # 指示
 - Amazonの規約とSEOを意識し、以下のJSON形式で出力してください。
 - タイトルは重要なキーワードを前半に含め、最大50文字で作成してください。
--箇条書き(bullets)は5個作成し、商品の利点を具体的に説明してください。
+- 箇条書き(bullets)は5個作成し、商品の利点を具体的に説明してください。入力情報に「箇条書きのヒント」があれば、それを最優先で反映してください。
 - 検索キーワード(searchTerms)は、顧客が検索しそうな単語を5つ以上設定してください。
 - 説明(description)では、<b> <br> タグを使用して読みやすくしてください。
+- 入力情報に「ブランド」があれば、それを必ず含めてください。
 
 # 出力形式 (JSON)
 \`\`\`json
@@ -128,6 +133,7 @@ function getPrompt(keywords: string[], marketplace: string, language: string): s
   "bullets": "string[]",
   "description": "string",
   "searchTerms": "string[]",
+  "brand": "string | null",
   "sourceURL": "string | null"
 }
 \`\`\``,
@@ -152,9 +158,9 @@ function getPrompt(keywords: string[], marketplace: string, language: string): s
 # 指示
 - メルカリユーザーに親しみやすさを感じさせるように、以下のJSON形式で出力してください。
 - **入力情報から読み取れない情報（使用回数、動作確認状況など）は絶対に含めないでください。**
-- タイトルには【美品】【新品】など商品の状態がわかる言葉を入れてください。
+- タイトルには【美品】【新品】など、入力された「商品の状態」がわかる言葉を入れてください。
 - 箇条書き(bullets)は5個作成し、商品の利点を具体的に説明してください。
-- 商品の状態(condition)は、「新品、未使用」「目立った傷や汚れなし」などから選択してください。
+- 商品の状態(condition)は、必ず入力された値をそのまま使用してください。
 - 説明(description)は、丁寧な言葉遣いで、絵文字を効果的に使用してください。
 - 検索キーワード(searchTerms)は、顧客が検索しそうな単語を5つ以上設定してください。
 
@@ -196,7 +202,17 @@ function getPrompt(keywords: string[], marketplace: string, language: string): s
     英語: `# Language: English`,
   };
 
-  // Use a fallback for marketplace to avoid errors if the marketplace is not found.
+  const additionalInfoEntries = Object.entries(additionalData)
+    .filter(([, value]) => value) // Filter out empty values
+    .map(([key, value]) => {
+      const label = key === 'condition' ? '商品の状態' : key === 'brand' ? 'ブランド' : key === 'bulletPointsHint' ? '箇条書きのヒント' : key;
+      return `- ${label}: ${value}`;
+    });
+
+  const additionalInfoPrompt = additionalInfoEntries.length > 0
+    ? `\n# 追加情報\n${additionalInfoEntries.join('\n')}`
+    : '';
+
   const selectedMarketplaceInstruction = marketplaceInstructions[marketplace] || marketplaceInstructions['Amazon'];
   const selectedLanguageInstruction = languageInstructions[language] || languageInstructions['日本語'];
 
@@ -205,7 +221,7 @@ ${basePrompt}
 
 # 入力情報
 - 訴求キーワード: ${keywords.join(', ')}
-- 対象マーケットプレイス: ${marketplace}
+- 対象マーケットプレイス: ${marketplace}${additionalInfoPrompt}
 
 ${selectedLanguageInstruction}
 ${selectedMarketplaceInstruction}
@@ -221,44 +237,34 @@ export async function POST(req: NextRequest) {
     const marketplace = formData.get('marketplace') as string;
     const language = formData.get('language') as string;
 
-    // The 'generateScene' feature is removed from the UI. We force it to false.
-    const generateScene = false;
-    // The 'category' and 'toneAndManner' are removed. We can use default/empty values.
-    const category = formData.get('category') as string || 'その他'; // Fallback category
-    formData.get('toneAndManner'); // Empty string
+    // Extract additional data from the form
+    const additionalData: { [key: string]: string } = {};
+    const condition = formData.get('condition') as string;
+    const brand = formData.get('brand') as string;
+    const bulletPointsHint = formData.get('bulletPointsHint') as string;
+    if (condition) additionalData.condition = condition;
+    if (brand) additionalData.brand = brand;
+    if (bulletPointsHint) additionalData.bulletPointsHint = bulletPointsHint;
 
     if (!images || images.length === 0 || !keywords || keywords.length === 0) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const textPrompt = getPrompt(keywords, marketplace, language);
+    const textPrompt = getPrompt(keywords, marketplace, language, additionalData);
 
     const results = [];
     for (const image of images) {
       const imageBuffer = Buffer.from(await image.arrayBuffer());
       const imageMimeType = image.type;
-      let finalImageUrl;
 
-      if (generateScene) {
-        // Generate a scene with Imagen
-        const imageGenPrompt = `A high-quality, realistic photograph of the product in a natural lifestyle setting. The setting should be directly related to the product's category '${category}' and its keywords '${keywords.join(', ')}'. The image should be well-lit, visually appealing, and evoke a sense of desire in the potential customer. Avoid plain or abstract backgrounds.`;
-        const generatedImageBuffer = await generateSceneWithImagen(imageBuffer, imageGenPrompt);
-        const standardTransformations: CloudinaryTransformation[] = [
-            { width: 1024, height: 1024, crop: "fill", gravity: "auto" },
-            { quality: "auto" },
-            { effect: "auto_color" }
-        ];
-        finalImageUrl = await uploadImageToCloudinary(generatedImageBuffer, `scene_${image.name}`, standardTransformations);
-      } else {
-        // Just remove background using Cloudinary
-        const bgRemovalTransformations: CloudinaryTransformation[] = [
-          { width: 1024, height: 1024, crop: "fill", gravity: "auto" },
-          { quality: "auto" },
-          { effect: "auto_color" },
-          { effect: "background_removal" }
-        ];
-        finalImageUrl = await uploadImageToCloudinary(imageBuffer, `bg_removed_${image.name}`, bgRemovalTransformations);
-      }
+      // Just remove background using Cloudinary
+      const bgRemovalTransformations: CloudinaryTransformation[] = [
+        { width: 1024, height: 1024, crop: "fill", gravity: "auto" },
+        { quality: "auto" },
+        { effect: "auto_color" },
+        { effect: "background_removal" }
+      ];
+      const finalImageUrl = await uploadImageToCloudinary(imageBuffer, `bg_removed_${image.name}`, bgRemovalTransformations);
 
       // 2. Text Generation (Gemini)
       const imagePart = await urlToGoogleGenerativeAIPart(finalImageUrl, imageMimeType);

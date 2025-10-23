@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import cloudinary from '@/lib/cloudinary';
 import { generativeModel } from '@/lib/gemini';
+import { MARKETPLACE_CONFIG } from '@/lib/marketplaces';
 
 type CloudinaryTransformation = {
   width?: number;
@@ -237,14 +238,16 @@ export async function POST(req: NextRequest) {
     const marketplace = formData.get('marketplace') as string;
     const language = formData.get('language') as string;
 
-    // Extract additional data from the form
+    // Dynamically extract additional data based on marketplace configuration
     const additionalData: { [key: string]: string } = {};
-    const condition = formData.get('condition') as string;
-    const brand = formData.get('brand') as string;
-    const bulletPointsHint = formData.get('bulletPointsHint') as string;
-    if (condition) additionalData.condition = condition;
-    if (brand) additionalData.brand = brand;
-    if (bulletPointsHint) additionalData.bulletPointsHint = bulletPointsHint;
+    const marketplaceFields = MARKETPLACE_CONFIG[marketplace] || [];
+
+    marketplaceFields.forEach(field => {
+      const value = formData.get(field.id) as string;
+      if (value) {
+        additionalData[field.id] = value;
+      }
+    });
 
     if (!images || images.length === 0 || !keywords || keywords.length === 0) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
